@@ -2,25 +2,32 @@
 # build.sh - Compile the Riemann zeta Python extension via f2py
 #
 # Usage:   ./build.sh
-# Requires: gfortran, numpy (which provides f2py)
 #
 # This produces _Riemann_zeta_python.cpython-*.so in the current directory.
-# Then just:  from Riemann_zeta_python import Riemann_zeta, Riemann_zeta_prime
 
-set -e
+#!/bin/bash
+set -euo pipefail
 
-# Step 1: compile the Fortran module to .o (also produces the .mod file)
-gfortran -O3 -c Riemann_zeta_module.f90
+SRCDIR="$(pwd)"
 
-# Step 2: f2py wraps only the wrapper file, links against the .o
-python3 -m numpy.f2py -c \
-    --f90flags='-O3' \
+gfortran -O3 -fPIC -J"$SRCDIR" -c Riemann_zeta_module.f90 -o Riemann_zeta_module.o
+
+echo "Building Python extension..."
+
+if ! FC=gfortran python3 -m numpy.f2py -c \
+    --backend meson \
+    --f90flags="-O3 -I$SRCDIR" \
     -m _Riemann_zeta_python \
     Riemann_zeta_wrapper.f90 \
-    Riemann_zeta_module.o
+    "$SRCDIR/Riemann_zeta_module.o"; then
+    echo ""
+    echo "Build failed: _Riemann_zeta_python was not created."
+    exit 1
+fi
 
 echo ""
 echo "Build successful. Quick test:"
+
 python3 -c "
 from Riemann_zeta_python import Riemann_zeta, Riemann_zeta_prime
 import numpy as np
