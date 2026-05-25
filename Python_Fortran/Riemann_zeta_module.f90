@@ -7,7 +7,7 @@ module Riemann_zeta_module
 ! Email: akuznets@yorku.ca
 ! 
 ! Created: 28-Nov-2025
-! Last updated: 21-April-2026
+! Last updated: 25-May-2026
 ! 
 ! License: BSD 3-Clause (https://opensource.org/licenses/BSD-3-Clause)
 !--------------------------------------------------------------------------
@@ -133,6 +133,7 @@ module Riemann_zeta_module
     complex (kind=qp)             :: f, g(1:2)    
     real (kind=qp)                :: d
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    if (abs(s%im)>2.8e+19_qp) stop  ! the value of Im(s) is too large: can not represent N=floor(sqrt(s%im/(2*pi))) by integer(kind=4)
     if (s%re>=0.5) then
         f=Riemann_zeta_half_plane(s)
     elseif (abs(s)<0.01) then ! use Taylor series if |s| is small
@@ -238,7 +239,7 @@ module Riemann_zeta_module
 !#######################################################################
     function zeta_12(s) result(f)
 ! computes the approximation zeta_{12}(s) to the Riemann zeta function described in 
-! [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann zeta function", 2025,  https://arxiv.org/abs/2503.09519  
+! [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann zeta function",  https://doi.org/10.1016/j.cam.2026.117791 
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
     implicit none
     complex (kind=qp), intent(in)   :: s
@@ -250,7 +251,7 @@ module Riemann_zeta_module
     if (s%im<26) chi=chi/(1+exp(pi*ii*s))
     N=floor(sqrt(s%im/(2*pi)))
     g=main_sums(s,N,13) 
-    M=N+0.5
+    M=real(N,kind=qp)+0.5 
     l1=log(1+ii*lambda/M)
     l2=log(1-ii*lambda/M)  
     w=exp(-s*log(M))
@@ -269,6 +270,7 @@ module Riemann_zeta_module
     complex (kind=qp), intent(in)   :: s    
     complex (kind=qp)               :: f(1:2), g(1:2), chi(1:2) 
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    if (abs(s%im)>2.8e+19_qp) stop  ! the value of Im(s) is too large: can not represent N=floor(sqrt(s%im/(2*pi))) by integer(kind=4)
     if (s%re>=0.5) then
         f=Riemann_zeta_prime_half_plane(s)
     elseif (abs(s)<0.01) then ! use Taylor series if |s| is small
@@ -345,7 +347,7 @@ module Riemann_zeta_module
 !#######################################################################    
     function zeta_prime_12(s) result(f)
 ! computes the approximations f(1)=zeta_{12}(s) and f(2)=zeta_{12}'(s) to the Riemann zeta function and its derivative described in 
-! [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann zeta function", 2025,  https://arxiv.org/abs/2503.09519  
+! [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann zeta function",  https://doi.org/10.1016/j.cam.2026.117791 
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
     implicit none
     complex (kind=qp), intent(in)   :: s
@@ -356,7 +358,7 @@ module Riemann_zeta_module
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
     chi=chi_prime(s)
     N=floor(sqrt(s%im/(2*pi)))
-    M=N+0.5
+    M=real(N,kind=qp)+0.5  
     g=main_sums(s,N,1234)
     l1=log(1+ii*lambda/M)
     l2=log(1-ii*lambda/M)
@@ -407,13 +409,13 @@ module Riemann_zeta_module
     if (choose_f==0) then  ! compute only f(0)
     	sum1=1    	
         do j=0,((x-1)/210)
- 	    do r=1,48
- 	        m=210*j+res210(r)
+ 	do r=1,48
+ 	    m=210*j+res210(r)
             if (m>x) exit
- 	        if (m>1) sum1=sum1+exp(-s*log(real(m, kind=qp)))
-	    end do   
-	    end do	
-	    f(0)=sum1/((1-u2)*(1-u3)*(1-u5)*(1-u7))	
+ 	    if (m>1) sum1=sum1+exp(-s*log(real(m, kind=qp)))
+	end do   
+	end do	
+	f(0)=sum1/((1-u2)*(1-u3)*(1-u5)*(1-u7))	
     elseif (choose_f==1) then  ! compute only f(1)  
         x2=x/2; x3=x/3; x5=x/5; x7=x/7
         sum1=0 
@@ -432,8 +434,8 @@ module Riemann_zeta_module
                 do
                     n5=n3; t5=t3
                     do
-	                    n7=n5; t7=t5
-	                    do                    
+	                n7=n5; t7=t5
+	                do                    
                             sum1=sum1+t7
                             if (n7>x7) exit
                             n7=7*n7; t7=t7*u7
@@ -469,8 +471,8 @@ module Riemann_zeta_module
                 do
                     n5=n3; t5=t3; l5=l3
                     do
-	                    n7=n5; t7=t5; l7=l5
-	                    do                    
+	                n7=n5; t7=t5; l7=l5
+	                do                    
                             sum1=sum1+t7
                             sum2=sum2+l7*t7
                             if (n7>x7) exit
@@ -508,8 +510,8 @@ module Riemann_zeta_module
                 do
                     n5=n3; t5=t3; g5=g3
                     do
-	                    n7=n5; t7=t5; g7=g5
-	                    do                    
+	                n7=n5; t7=t5; g7=g5
+	                do                    
                             sum1=sum1+t7
                             sum3=sum3+g7
                             if (n7>x7) exit
@@ -548,8 +550,8 @@ module Riemann_zeta_module
                 do
                     n5=n3; t5=t3; g5=g3; l5=l3
                     do
-	                    n7=n5; t7=t5; g7=g5; l7=l5
-	                    do                    
+	                n7=n5; t7=t5; g7=g5; l7=l5
+	                do                    
                             sum1=sum1+t7
                             sum2=sum2+l7*t7
                             sum3=sum3+g7
