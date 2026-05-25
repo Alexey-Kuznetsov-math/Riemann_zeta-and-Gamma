@@ -85,7 +85,7 @@ complex values.
   Riemann_zeta_prime_mex(s)  -- returns [zeta(s), zeta'(s)]
                                 for scalar or array input
 
-Accuracy: full double precision for |Im(s)| < 10^12.
+Accuracy: full double precision for |Im(s)| < 10^15.
 
 Speedup vs. MATLAB built-in zeta(s):
 
@@ -114,7 +114,7 @@ Precision of Riemann_zeta:
   
   |Im(s)| < 10,000   -- approximately 11 correct decimal digits
 
-Requirements: Python 3.8 or later, NumPy. matplotlib is required
+Requirements: Python, NumPy. matplotlib is required
 only for the plotting test in test.py.
 
 
@@ -135,14 +135,16 @@ complex NumPy arrays.
 
 Accuracy: full double precision for |Im(s)| < 10^12.
 
-Requirements: Python 3.8 or later, NumPy (provides f2py), gfortran.
+Requirements: Python, NumPy (provides f2py), gfortran.
 
 
 REFERENCES
 =======================================
 
 [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann
-    zeta function", 2025, https://arxiv.org/abs/2503.09519
+    zeta function", Journal of Computational and Applied Mathematics,
+    Vol. 488, 2026, 117791.
+    https://doi.org/10.1016/j.cam.2026.117791.
 
 [2] A. Kuznetsov, "Computing the Barnes G-function and the gamma
     function in the entire complex plane", Journal of Computational
@@ -150,4 +152,6 @@ REFERENCES
     https://doi.org/10.1016/j.cam.2022.114270
 
 [3] A. Kuznetsov, A. Mohammadioroojeh, "Approximating functions on
-    R^+ by exponential sums", 2025, https://arxiv.org/abs/2508.19095
+    R^+ by exponential sums", Journal of Computational and Applied 
+    Mathematics, Vol. 487, 2026, 117756.
+    https://doi.org/10.1016/j.cam.2026.117756.
