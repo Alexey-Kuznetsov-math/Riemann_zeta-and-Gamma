@@ -4,7 +4,7 @@ Website: https://kuznetsovmath.ca/
 Email: akuznets@yorku.ca
 
 Created: 28-Nov-2025
-Last updated: 21-April-2026
+Last updated: 25-May-2026
 
 License: BSD 3-Clause (https://opensource.org/licenses/BSD-3-Clause)
 
@@ -44,7 +44,7 @@ QUICK START
     print *, Riemann_zeta(s)
 
     ! Gamma(1) = 1
-    z = cmplx(1.0_qp, 0.0_qp, kind=qp)
+    z = 1.0_qp
     print *, exp(ln_gamma(z))
 
     ! zeta(s) and zeta'(s) simultaneously
@@ -80,6 +80,19 @@ Depending on the value of s, one of three methods is used:
     ii)  the Euler-Maclaurin summation formula, or
     iii) direct summation zeta(s) = sum_{n=1}^{inf} n^{-s}, truncated
          at N chosen to achieve the target precision.
+         
+This function was tested for values of s with Im(s) as large as 1.5e+19. 
+For example, we used the 10^{20}-th zero of the Riemann zeta function, which lies near
+
+s0 = 0.5 + i*15202440115920747268.6290299
+
+(see [4]), and computed
+
+Riemann_zeta(s0) = (1.02e-7, 8.52e-9).
+
+This code should not be used when |Im(s)| > 2.8e+19, since certain integers
+used in the algorithm cannot be represented by integer(kind=4) in this range
+of Im(s).
 
 ----------------------------------------------------------------------
 Riemann_zeta_prime(s)
@@ -91,6 +104,8 @@ Returns an array h of type complex(kind=qp), dimension(2), where:
 The precision and computational complexity are the same as for
 Riemann_zeta(s). Values of zeta'(s) are computed by differentiating
 the approximations described in items (i)-(iii) above.
+
+This code should not be used when |Im(s)| > 2.8e+19.
 
 ----------------------------------------------------------------------
 ln_gamma(z)
@@ -155,7 +170,9 @@ REFERENCES
 ======================================================================
 
 [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann
-    zeta function", 2025, https://arxiv.org/abs/2503.09519
+    zeta function", Journal of Computational and Applied Mathematics,
+    Vol. 488, 2026, 117791.
+    https://doi.org/10.1016/j.cam.2026.117791.
 
 [2] A. Kuznetsov, "Computing the Barnes G-function and the gamma
     function in the entire complex plane", Journal of Computational
@@ -163,4 +180,10 @@ REFERENCES
     https://doi.org/10.1016/j.cam.2022.114270
 
 [3] A. Kuznetsov, A. Mohammadioroojeh, "Approximating functions on
-    R^+ by exponential sums", 2025, https://arxiv.org/abs/2508.19095
+    R^+ by exponential sums", Journal of Computational and Applied 
+    Mathematics, Vol. 487, 2026, 117756.
+    https://doi.org/10.1016/j.cam.2026.117756.
+    
+[4] A. M. Odlyzko, "The 10^{20}-th zero of the Riemann zeta function
+    and 175 million of its neighbors", 1992
+    https://www-users.cse.umn.edu/~odlyzko/unpublished/zeta.10to20.1992.pdf
