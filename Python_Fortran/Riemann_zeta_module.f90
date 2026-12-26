@@ -1,26 +1,27 @@
 module Riemann_zeta_module
-! Riemann_zeta_module provides functions for computing the Riemann zeta function and its derivative
+! gamma_zeta_module provides functions for computing the Riemann zeta function
+! and its derivative for complex values of s.
 ! -------------------------------------------------------------------------
-! Author: Alexey Kuznetsov
+! Author: Alexey Kuznetsov, with the help of ChatGPT (OpenAI)
 ! York University, Toronto, Canada
 ! Website: https://kuznetsovmath.ca/
 ! Email: akuznets@yorku.ca
-! 
-! Created: 28-Nov-2025
-! Last updated: 25-May-2026
-! 
+!
+! Created: 26-December-2026
+!
 ! License: BSD 3-Clause (https://opensource.org/licenses/BSD-3-Clause)
 !--------------------------------------------------------------------------
     implicit none
     private
     public :: Riemann_zeta, Riemann_zeta_prime
 
-    integer, parameter            :: qp=selected_real_kind(33, 4931)
-    real(kind=qp), parameter      :: one=1.0_qp, pi=4*atan(one), ln2pi=log(2*pi) 
-    complex(kind=qp), parameter   :: ii=(0.0_qp,one) 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 
-! some precomputed parameters needed for ln_gamma and psi functions    
-    complex(kind=qp), parameter   :: c(1:10)=&  
+    integer, parameter :: qp=selected_real_kind(33,4931)
+    real(qp), parameter :: one=1.0_qp, pi=4*atan(one), ln2pi=log(2*pi)
+    complex(qp), parameter :: ii=(0.0_qp,one)
+    real(qp), parameter :: switch_height=400.0_qp, max_height=2.8e19_qp
+!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+! Precomputed parameters for ln_gamma and psi.
+    complex(qp), parameter :: c(1:10)=&
     (/(5.24616021279591452486366931886507231e-18_qp,-7.28858517089204357378285631098968017e-19_qp),&
     (-1.03645727946895950202973370696517980e-14_qp,-4.91235660742904730225402198655414545e-16_qp),&
     (2.83116216383233958589589637252505638e-12_qp,1.77570368606396873629631397951997996e-12_qp),&
@@ -31,644 +32,499 @@ module Riemann_zeta_module
     (-5.57562016424223636703328227099497974e-5_qp,4.92679042937267561935689700370687005e-5_qp),&
     (1.38643273928272474218148558674608392e-3_qp,4.83806934765748596342211686330260287e-4_qp),&
     (-1.59803102233662871107318165146306651e-2_qp,-1.52516955883481628555080732879825731e-2_qp)/)
-    real(kind=qp), parameter     :: c_r(1:10)=&  
-    (/8.38343225530011439082309752725882187e-2_qp,&
-    -6.74430082338650078957962313610703220e-2_qp,&
-    -2.70213900992268839762892525434748157e-2_qp,&
-    1.57803808804528694981326494005746286e-2_qp,&
-    2.33954804824275664453236597530851904e-2_qp,&
-    2.52284396609808043688885398749700275e-2_qp,&
-    2.30809809521001645590635555499840879e-2_qp,&
-    1.83501055870866307420764135274564410e-2_qp,&
-    1.21423902396302907922628772466779253e-2_qp,&
-    5.29059031423024471955612225192891902e-3_qp/)   
-    complex(kind=qp), parameter  :: lambda_c(1:10)=&  
-    (/(6.02971195313860842539370931670450114_qp,6.11437996129723446402665525970436514_qp),& 
-    (5.56804054759171092241042892117635281_qp,4.85457153733643031933210712482122880_qp),& 
-    (5.15844569491674055604349517690042181_qp,3.90327112121204740598345590376013661_qp),& 
-    (4.76871586259457801768396785533919680_qp,3.12556145061703120318850853810674408_qp),& 
-    (4.38341245174507563739820419799248207_qp,2.47337891615845342867937611036767555_qp),& 
-    (3.99133784291107400227962001230393159_qp,1.94137541852531086840355444808637554_qp),& 
-    (3.66958804329562827823962808418181359_qp,1.56236796729048577916994524331369589_qp),& 
-    (3.46159050180126136182926728376695136_qp,1.12410611018322832754089391206660747_qp),& 
-    (3.15765276731885888010820360687494277_qp,6.55786691120793104689870709013343090e-1_qp),& 
-    (2.76850563819759711075932558400262024_qp,2.34600416035934699487584444243166950e-1_qp)/)  
-    real(kind=qp), parameter :: lambda_r(1:10)=&  
-    (/2.18124521405284135318527507076287705_qp,& 
-    1.84252251506495844651969378580123083_qp,& 
-    1.65768924207144731540686634527932492_qp,& 
-    1.36817642421453973550980633810027734_qp,& 
-    1.25980243023253236269819828718601771_qp,& 
-    1.17271186374413119803174350058265146_qp,& 
-    1.10507741943276034796403254535216293_qp,& 
-    1.05533682765507104656603577401315009_qp,& 
-    1.02210293012682038807462088453101857_qp,& 
-    1.00414527528635943285444465013050254_qp/)     
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 
-! some precomputed parameters needed for zeta_12 and zeta_prime_12 functions  
-    complex(kind=qp), parameter	:: lambda(1:12)=&	
-    (/(0.12666507030478299171328588879538_qp,-0.10087636358615151558524566443202_qp),&
-    (0.25122099390287200219569569142124_qp,-0.20405074409349581911004051031180_qp),&
-    (0.37405911972784972054636868358418_qp,-0.31221281154087242842137513443055_qp),&
-    (0.49776929817534881045635955701099_qp,-0.42635960060301833679056058340141_qp),&
-    (0.62435778140713997700002673039044_qp,-0.54572495512799403188584815398318_qp),&
-    (0.75466390867013388720749045161642_qp,-0.66972935838659877528943507209541_qp),&
-    (0.88933701315173701350361581796676_qp,-0.79869551590918500550023908781514_qp),&         
-    (1.02947832738015104394795537702100_qp,-0.93374897103422687909199888577669_qp),&              
-    (1.17700666949730216301023441132388_qp,-1.07684193858043548080679607396027_qp),&
-    (1.33525480422098724064095160659601_qp,-1.23127339545247342505983081362199_qp),&  
-    (1.51071045858258192077553791057342_qp,-1.40345091272949325437536665778861_qp),&
-    (1.72033314454678436509164855529537_qp,-1.61022353225906768661496722514114_qp)/)
-    complex(kind=qp), parameter	:: omega0=(1.6098168692729432925346560422022541e-1_qp,1.87823072277176154607044212350895e-2_qp)
-    complex(kind=qp), parameter	:: omega(1:12)=&
-    (/(1.4106875185404046965105645712788459e-1_qp,3.02465842133145100446327863373405e-2_qp),&   
-    (8.8469767244257187866040969336291841e-2_qp,4.46960624042180008692385694241609e-2_qp),&   
-    (3.5150310372194186343936296492476377e-2_qp,3.66197739954210998843410055490889e-2_qp),& 
-    (8.1172398241584947575282044650705794e-3_qp,1.78939741414190712284813334727467e-2_qp),& 
-    (6.7293124348065999744683947100109004e-4_qp,5.92406929893300257148499876708815e-3_qp),&  
-    (-2.6231285561276628016088792543058718e-4_qp,1.40952189832532584552807898212223e-3_qp),&     
-    (-1.2407125021539101474191351741328731e-4_qp,2.37524498834962686368608234375620e-4_qp),& 
-    (-2.6548327944815849601557456533448347e-5_qp,2.63187311599115470745428256223651e-5_qp),& 
-    (-3.2872693233000221851679206259221078e-6_qp,1.60583114552664837555774293393550e-6_qp),&                
-    (-2.264607013792395805037591106325525e-7_qp,2.30109385236452501550096833543338e-8_qp),&    
-    (-7.184384829748545261872001768132292e-9_qp,-2.17226972533644575270298136976476e-9_qp),&                
-    (-6.032583864104558568614884445020897e-11_qp,-5.85674035801747810623084784839811e-11_qp)/) 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  
-! precomputed values of b(k)=B_{2k}/(2k)!, where B_{k} are Bernoulli numbers
-    real(kind=qp), parameter :: b(1:25)=&
-    (/8.333333333333333333333333333333333333e-2_qp,&
-    -1.388888888888888888888888888888888889e-3_qp,&
-    3.306878306878306878306878306878306878e-5_qp,&
-    -8.267195767195767195767195767195767196e-7_qp,&
-    2.087675698786809897921009032120143231e-8_qp,&
-    -5.284190138687493184847682202179556677e-10_qp,&
-    1.338253653068467883282698097512912328e-11_qp,&
-    -3.389680296322582866830195391249442500e-13_qp,&
-    8.586062056277844564135905450425627134e-15_qp,&
-    -2.174868698558061873041516423865917900e-16_qp,&
-    5.509002828360229515202652608902254878e-18_qp,&
-    -1.395446468581252334070768626406354976e-19_qp,&
-    3.534707039629467471693229977803799215e-21_qp,&
-    -8.953517427037546850402611318112741052e-23_qp,&
-    2.267952452337683060310950738868166063e-24_qp,&
-    -5.744790668872202445263881987607018400e-26_qp,&
-    1.455172475614864901866264867271329336e-27_qp,&
-    -3.685994940665310178181782479908660374e-29_qp,&
-    9.336734257095044672032555152785623295e-31_qp,&
-    -2.365022415700629934559635196369838240e-32_qp,&
-    5.990671762482134304659912396819657826e-34_qp,&
-    -1.517454884468290261710813135864718932e-35_qp,&
-    3.843758125454188232229445290990232106e-37_qp,&
-    -9.736353072646691035267621279250454181e-39_qp,&
-    2.466247044200680957106400280288842886e-40_qp/)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~        
-    contains
-!#######################################################################
-    function Riemann_zeta(s) result(f)
-!    f=Riemann_zeta(s) computes zeta(s) for complex input s
-!    The input s must be a scalar (this code is not vectorized)
-!-------------------------------------------------------------------------- 
-    implicit none
-    complex (kind=qp), intent(in) :: s    
-    complex (kind=qp)             :: f, g(1:2)    
-    real (kind=qp)                :: d
+    real(qp), parameter :: c_r(10) = [ &
+        8.38343225530011439082309752725882187e-2_qp, -6.74430082338650078957962313610703220e-2_qp, &
+        -2.70213900992268839762892525434748157e-2_qp, 1.57803808804528694981326494005746286e-2_qp, &
+        2.33954804824275664453236597530851904e-2_qp, 2.52284396609808043688885398749700275e-2_qp, &
+        2.30809809521001645590635555499840879e-2_qp, 1.83501055870866307420764135274564410e-2_qp, &
+        1.21423902396302907922628772466779253e-2_qp, 5.29059031423024471955612225192891902e-3_qp ]
+    complex(qp), parameter :: lambda_c(1:10)=&
+    (/(6.02971195313860842539370931670450114_qp,6.11437996129723446402665525970436514_qp),&
+    (5.56804054759171092241042892117635281_qp,4.85457153733643031933210712482122880_qp),&
+    (5.15844569491674055604349517690042181_qp,3.90327112121204740598345590376013661_qp),&
+    (4.76871586259457801768396785533919680_qp,3.12556145061703120318850853810674408_qp),&
+    (4.38341245174507563739820419799248207_qp,2.47337891615845342867937611036767555_qp),&
+    (3.99133784291107400227962001230393159_qp,1.94137541852531086840355444808637554_qp),&
+    (3.66958804329562827823962808418181359_qp,1.56236796729048577916994524331369589_qp),&
+    (3.46159050180126136182926728376695136_qp,1.12410611018322832754089391206660747_qp),&
+    (3.15765276731885888010820360687494277_qp,6.55786691120793104689870709013343090e-1_qp),&
+    (2.76850563819759711075932558400262024_qp,2.34600416035934699487584444243166950e-1_qp)/)
+    real(qp), parameter :: lambda_r(10) = [ &
+        2.18124521405284135318527507076287705_qp, 1.84252251506495844651969378580123083_qp, &
+        1.65768924207144731540686634527932492_qp, 1.36817642421453973550980633810027734_qp, &
+        1.25980243023253236269819828718601771_qp, 1.17271186374413119803174350058265146_qp, &
+        1.10507741943276034796403254535216293_qp, 1.05533682765507104656603577401315009_qp, &
+        1.02210293012682038807462088453101857_qp, 1.00414527528635943285444465013050254_qp ]
 !~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if (abs(s%im)>2.8e+19_qp) stop  ! the value of Im(s) is too large: can not represent N=floor(sqrt(s%im/(2*pi))) by integer(kind=4)
-    if (s%re>=0.5) then
-        f=Riemann_zeta_half_plane(s)
-    elseif (abs(s)<0.01) then ! use Taylor series if |s| is small
-    	g=Taylor_series(s)
-    	f=g(1) 
-    else ! use reflection formula for the Riemann zeta function for Re(s)<0.5
-        d=sign(one,s%im)
-        f=d*ii*exp(ln2pi*(s-1)-d*0.5*pi*ii*s+ln_gamma(1-s))*Riemann_zeta_half_plane(1-s)
-        if (abs(s%im)<26) f=f*(1-exp(d*pi*ii*s))
-    end if  
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
+! 24-point quadrature. Store only nodes with positive real part.
+! The other 12 nodes are -lambda with the same weights.
+    complex(qp), parameter :: lambda(12) = [ &
+        (1.67821485581585708006864e0_qp,-1.56904685620203767279675e0_qp), &
+        (1.46703836429854752765894e0_qp,-1.36075159478665051905916e0_qp), &
+        (1.29015318262414785493650e0_qp,-1.18724118886491062473240e0_qp), &
+        (1.13049749647475967338224e0_qp,-1.03156346454842806464453e0_qp), &
+        (9.81547451357183413464525e-1_qp,-8.87267225738761360390049e-1_qp), &
+        (8.39974036830040265123560e-1_qp,-7.51032708350411003851555e-1_qp), &
+        (7.03904580707544065051382e-1_qp,-6.20933221876137202026623e-1_qp), &
+        (5.72298059949393007089127e-1_qp,-4.95981727703288998719274e-1_qp), &
+        (4.44429340634153901532294e-1_qp,-3.76175586418124698394357e-1_qp), &
+        (3.18926037941675917201008e-1_qp,-2.62379533998770521602604e-1_qp), &
+        (1.93054703914110323169613e-1_qp,-1.54785192937604850368785e-1_qp), &
+        (6.47896334725264690223452e-2_qp,-5.12108446430389669137159e-2_qp) ]
+    complex(qp), parameter :: omega(12) = [ &
+        (-8.88603198830089171510490e-11_qp,-7.18014524695496294720387e-11_qp), &
+        (-9.26703135956590021719027e-9_qp,-1.85247569049823772040200e-9_qp), &
+        (-2.62351906082229482895714e-7_qp,5.37016670181341698585554e-8_qp), &
+        (-3.42059523211118664643721e-6_qp,2.13868269488677408571386e-6_qp), &
+        (-2.43899870228701637419066e-5_qp,3.00354697723957428167791e-5_qp), &
+        (-9.42321048032802310684929e-5_qp,2.42914705812047474702166e-4_qp), &
+        (-8.76285512545883251852633e-5_qp,1.30688559019507232444957e-3_qp), &
+        (1.21887760907992547495862e-3_qp,4.95595571971725374386833e-3_qp), &
+        (8.42189007070569951009698e-3_qp,1.30979527921214143246614e-2_qp), &
+        (2.89355586367946456491141e-2_qp,2.19053365894893799801267e-2_qp), &
+        (5.90356191954626444703865e-2_qp,2.03013968700463988313199e-2_qp), &
+        (7.93746927306989547691359e-2_qp,1.13806365061338723279315e-2_qp) ]
+!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+! Euler-Maclaurin coefficients b(k) = B_{2k}/(2k)!
+    real(qp), parameter :: b(40) = [ &
+        one/12, -one/720, one/30240, -one/1209600, one/47900160, &
+        -691.0_qp/1307674368000.0_qp, one/74724249600.0_qp, -3617.0_qp/10670622842880000.0_qp, &
+        8.586062056277844564135905450425627134e-15_qp, -2.174868698558061873041516423865917900e-16_qp, &
+        5.509002828360229515202652608902254878e-18_qp, -1.395446468581252334070768626406354976e-19_qp, &
+        3.534707039629467471693229977803799215e-21_qp, -8.953517427037546850402611318112741052e-23_qp, &
+        2.267952452337683060310950738868166063e-24_qp, -5.744790668872202445263881987607018400e-26_qp, &
+        1.455172475614864901866264867271329336e-27_qp, -3.685994940665310178181782479908660374e-29_qp, &
+        9.336734257095044672032555152785623295e-31_qp, -2.365022415700629934559635196369838240e-32_qp, &
+        5.990671762482134304659912396819657826e-34_qp, -1.517454884468290261710813135864718932e-35_qp, &
+        3.843758125454188232229445290990232106e-37_qp, -9.736353072646691035267621279250454181e-39_qp, &
+        2.466247044200680957106400280288842886e-40_qp, -6.247076741820743693148756794723368692577e-42_qp, &
+        1.582403024464491429751081706828763940329e-43_qp, -4.008273685948935968530012190521982662681e-45_qp, &
+        1.015307585556955631163071394537876232707e-46_qp, -2.571804158241871749924819409764454885573e-48_qp, &
+        6.514456035233814931558434858641858023142e-50_qp, -1.650130990689652455506098780479323009188e-51_qp, &
+        4.179830628539475894850187234709407032931e-53_qp, -1.058763466770290877027042024279117287335e-54_qp, &
+        2.681879191260770666140984858841510339769e-56_qp, -6.793279351107421209527180299533894611895e-58_qp, &
+        1.720757761668140490536349940758230664282e-59_qp, -4.358730329348893843400199849773161109128e-61_qp, &
+        1.104079290368466675083839597644427323087e-62_qp, -2.796665513378134507204793753118626553864e-64_qp ]
+!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+contains
+
+    function Riemann_zeta(s) result(z)
+        complex(qp), intent(in) :: s
+        complex(qp) :: z, pair(2)
+        pair=evaluate_zeta(s,.false.)
+        z=pair(1)
     end function Riemann_zeta
-!#######################################################################
-    function Riemann_zeta_half_plane(s) result(f)
-! computes zeta(s) in the half-plane Re(s)>=0.5
-    implicit none
-    complex (kind=qp), intent(in)  :: s    
-    complex (kind=qp)              :: f, g(0:4)
-    real(kind=qp)                  :: N_sum, N_EM, N_12
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    N_sum=exp(40/max(s%re-1,0.5))*0.23    ! computational complexity of direct summation -- counting the number of evaluations of k^{-s}
-    N_EM=(abs(s)/2+20)*0.23               ! computational complexity of zeta_Euler_Maclaurin function         
-    N_12=sqrt(abs(s%im)/(2*pi))*0.23+49   ! computational complexity of zeta_12 function
-    if (abs(s%im)<400) then 
-        if (N_sum<N_EM) then
-            g=main_sums(s,floor(N_sum/0.23),0)
-            f=g(0)
-        else
-            f=zeta_Euler_Maclaurin(s)
+
+    function Riemann_zeta_prime(s) result(pair)
+        ! pair(1) = zeta(s), pair(2) = zeta'(s).
+        complex(qp), intent(in) :: s
+        complex(qp) :: pair(2)
+        pair=evaluate_zeta(s,.true.)
+    end function Riemann_zeta_prime
+
+    function evaluate_zeta(s,want_prime) result(f)
+        use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
+        complex(qp), intent(in) :: s
+        logical, intent(in) :: want_prime
+        complex(qp) :: f(2), right(2)
+        real(qp) :: nan
+        logical :: invalid
+        ! The height limit keeps floor(sqrt(|t|/(2*pi))) in a signed 32-bit integer.
+        invalid=.not.ieee_is_finite(s%re) .or. .not.ieee_is_finite(s%im)
+        if (.not.invalid) invalid=abs(s%im)>max_height .or. s==one
+        if (invalid) then
+            nan=ieee_value(one,ieee_quiet_nan)
+            f=cmplx(nan,nan,qp)
+            return
         end if
-    elseif (N_sum<N_12) then 
-        g=main_sums(s,floor(N_sum/0.23),0)
-        f=g(0)
-    else
-        if (s%im>0) then
-            f=zeta_12(s)
+
+        if (abs(s%im)<0.01_qp) then
+            if (abs(s)<0.01_qp) then
+                f=Taylor_series(s,want_prime)
+                return
+            end if
+            if (s%im==0 .and. s%re<0 .and. mod(s%re,2.0_qp)==0) then
+                ! zeta'(-2k) = (-1)^k (2k)! zeta(2k+1) / (2*(2*pi)^(2k)).
+                f=0
+                if (.not.want_prime) return
+                right=regular_zeta(1-s,.false.)
+                f(2)=0.5_qp*exp(real(ln_gamma_half_plane(1-s),qp)+s%re*ln2pi)*right(1)%re
+                if (mod(s%re,4.0_qp)/=0) f(2)=-f(2)
+                return
+            end if
+        end if
+        f=regular_zeta(s,want_prime)
+    end function evaluate_zeta
+
+    function reflection_factor(s,want_prime) result(chi)
+        ! chi(s)=2*(2*pi)^(s-1)*Gamma(1-s)*sin(pi*s/2), Re(s)<1/2.
+        complex(qp), intent(in) :: s
+        logical, intent(in) :: want_prime
+        complex(qp) :: chi(2), log_factor, u, factor
+        real(qp) :: d, k
+
+        chi(2)=0
+        if (abs(s%im)<200) log_factor=ln2pi*(s-1)+ln_gamma_half_plane(1-s)
+        if (abs(s%im)<26) then
+            ! Reduce the real argument and avoid dividing by a small sine.
+            k=anint(s%re/2)
+            u=(pi/2)*cmplx(s%re-2*k,s%im,qp)
+            factor=2*exp(log_factor)
+            if (mod(k,2.0_qp)/=0) factor=-factor
+            chi(1)=factor*sin(u)
+            if (want_prime) chi(2)=chi(1)*(ln2pi-psi_half_plane(1-s))+factor*(pi/2)*cos(u)
+            return
+        end if
+
+        ! The omitted exponential has modulus at most exp(-26*pi).
+        d=sign(one,s%im)
+        if (abs(s%im)<200) then
+            chi(1)=d*ii*exp(log_factor-d*(pi/2)*ii*s)
+        else if (s%im>0) then
+            chi(1)=chi_upper(s)
         else
-            f=conjg(zeta_12(conjg(s)))
-        end if              
-    end if
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    end function Riemann_zeta_half_plane     
-!#######################################################################
-    function Taylor_series(s) result(f)
-! computes f(1)=zeta(s) and f(2)=zeta'(s) via Taylor series expansion of g(s)=zeta(s)-1/(s-1) centered at s=0
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex (kind=qp), intent(in)   :: s
-    complex (kind=qp)               :: f(1:2)
-    integer                         :: k
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-! precompute Taylor coefficients of g(s)=zeta(s)-1/(s-1)
-    real(kind=qp), parameter :: a(0:12)=&    
-    (/ 0.5_qp, &
-    8.10614667953272582196702635943823843e-2_qp, &
-    -3.17822795429242560505001336498022119e-3_qp, &
-    -7.85194477042407960176802227729143456e-4_qp, &
-    1.20700499428835042199186344124721842e-4_qp, &
-    -1.94089632045603779988198163183913663e-6_qp, &
-    -1.30114601395962431150487297976478201e-6_qp, &
-    1.68615826389220069782941984547082385e-7_qp, &
-    -5.76467597994939441606374162706121810e-9_qp, &
-    -9.11016489231416570921867354622218771e-10_qp, &
-    1.49700759419011373520720083150847656e-10_qp, &
-    -9.40689566566617690964790248200256190e-12_qp, &
-    -4.09258263041583154762866605291246775e-14_qp /)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~     
-! use the extended Horner's method
-    f(1)=a(12)
-    f(2)=0
-    do k=11,0,(-1) 
-        f(2)=f(1)+s*f(2)
-        f(1)=a(k)+s*f(1)
-    end do
-    f(1)=f(1)+1/(s-1)
-    f(2)=f(2)-1/(s-1)**2
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~     
-    end function Taylor_series    
-!#######################################################################
-    function zeta_Euler_Maclaurin(s) result(f)
-    implicit none
-    complex (kind=qp), intent(in)   :: s
-    complex (kind=qp)               :: f, m, g(0:4)
-    integer                         :: k, N
-    real (kind=qp)                  :: N2
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-! computes zeta(s) via Euler-Maclaurin summation 
-! we use formula (25.2.10) at https://dlmf.nist.gov/25.2 with n=25
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 
-    N=floor(abs(s)/2)+20
-    N2=one/N**2  
-    m=s/N
-    f=0
-    do k=1,25
-        f=f+b(k)*m
-        m=m*(s+2*k-1)*(s+2*k)*N2
-    end do
-    f=exp(-s*log(real(N, kind=qp)))*(f+0.5+N/(s-1))
-    g=main_sums(s,N-1,1)
-    f=f+g(1)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  
-    end function zeta_Euler_Maclaurin
-!#######################################################################
-    function zeta_12(s) result(f)
-! computes the approximation zeta_{12}(s) to the Riemann zeta function described in 
-! [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann zeta function",  https://doi.org/10.1016/j.cam.2026.117791 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex (kind=qp), intent(in)   :: s
-    complex (kind=qp)               :: f, s1, w, chi, I1, I2, g(0:4), l1(1:12), l2(1:12)
-    real (kind=qp)                  :: M
-    integer                         :: N    
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  
-    chi=exp(s*ln2pi+0.5*pi*ii*s-ln_gamma(s))
-    if (s%im<26) chi=chi/(1+exp(pi*ii*s))
-    N=floor(sqrt(s%im/(2*pi)))
-    g=main_sums(s,N,13) 
-    M=real(N,kind=qp)+0.5 
-    l1=log(1+ii*lambda/M)
-    l2=log(1-ii*lambda/M)  
-    w=exp(-s*log(M))
-    I1=(omega0+sum(omega*(exp(-2*pi*M*lambda-s*l1)+exp(2*pi*M*lambda-s*l2))))*w
-    s1=1-conjg(s)   
-    I2=conjg(omega0+sum(omega*(exp(-2*pi*M*lambda-s1*l1)+exp(2*pi*M*lambda-s1*l2))))/(M*w)
-    f=g(1)+chi*g(3)-0.5*(-1)**N*(I1+chi*I2)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~     
-    end function zeta_12
-!#######################################################################
-    function Riemann_zeta_prime(s) result(f)
-!    f=Riemann_zeta_prime(s) computes f(1)=zeta(s) and f(2)=zeta'(s) for complex input s
-!    The input s must be a scalar (this code is not vectorized)
-!-------------------------------------------------------------------------- 
-    implicit none
-    complex (kind=qp), intent(in)   :: s    
-    complex (kind=qp)               :: f(1:2), g(1:2), chi(1:2) 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if (abs(s%im)>2.8e+19_qp) stop  ! the value of Im(s) is too large: can not represent N=floor(sqrt(s%im/(2*pi))) by integer(kind=4)
-    if (s%re>=0.5) then
-        f=Riemann_zeta_prime_half_plane(s)
-    elseif (abs(s)<0.01) then ! use Taylor series if |s| is small
-        f=Taylor_series(s)          
-    else ! use reflection formula for the Riemann zeta function for Re(s)<0.5
-        chi=chi_prime(s)
-        g=Riemann_zeta_prime_half_plane(1-s)
-        f(1)=chi(1)*g(1)
-        f(2)=chi(2)*g(1)-chi(1)*g(2)
-    end if  
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    end function Riemann_zeta_prime 
-!#######################################################################
-    function Riemann_zeta_prime_half_plane(s) result(f)
-! computes f(1)=zeta(s) and f(2)=zeta'(s) in the half-plane Re(s)>=0.5
-    implicit none
-    complex (kind=qp), intent(in)   :: s    
-    complex (kind=qp)               :: f(1:2), g(0:4)
-    real(kind=qp)                   :: N_sum, N_EM, N_12    
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    N_sum=exp(40/max(s%re-1,0.5))*0.23    ! computational complexity of direct summation -- counting the number of evaluations of k^{-s}
-    N_EM=(abs(s)/2+20)*0.23               ! computational complexity of zeta_prime_Euler_Maclaurin function         
-    N_12=sqrt(abs(s%im)/(2*pi))*0.23+49   ! computational complexity of zeta_prime_12 function
-    if (abs(s%im)<400) then 
-        if (N_sum<N_EM) then
-            g=main_sums(s,floor(N_sum/0.23),12)
+            chi(1)=conjg(chi_upper(conjg(s)))
+        end if
+        if (want_prime) chi(2)=chi(1)*(ln2pi-d*(pi/2)*ii-psi_half_plane(1-s))
+    end function reflection_factor
+
+    function regular_zeta(s,want_prime) result(f)
+        complex(qp), intent(in) :: s
+        logical, intent(in) :: want_prime
+        complex(qp) :: f(2), g(4), z, chi(2)
+        real(qp) :: direct_length, competing_length, t
+        integer :: n
+
+        ! Use the same method at s and 1-s. The one-sum methods need Re(z)>=1/2.
+        z=s
+        if (s%re<0.5_qp) z=1-s
+        t=abs(s%im)
+        if (t<switch_height) then
+            ! Euler-Maclaurin cutoff with 40 Bernoulli coefficients.
+            n=10+int(t*0.23_qp)
+            competing_length=n
+        else
+            ! Estimate the extra work for two corrections and a shared M**(-s).
+            n=floor(sqrt(t/(2*pi)))
+            competing_length=n+600
+        end if
+
+        direct_length=huge(one)
+        if (z%re>4) direct_length=exp(merge(38,36,want_prime)/(z%re-1))
+
+        if (direct_length<competing_length .and. direct_length<=real(huge(0)-2,qp)) then
+            g=main_sums(z,max(2,ceiling(direct_length)),want_prime,.false.)
             f=g(1:2)
+        else if (t<switch_height) then
+            f=euler_maclaurin(z,n,want_prime)
         else
-            f=zeta_prime_Euler_Maclaurin(s)
+            ! The two-sum formula applies directly on both sides of the critical line.
+            if (s%im>0) then
+                f=zeta_24(s,n,want_prime)
+            else
+                f=conjg(zeta_24(conjg(s),n,want_prime))
+            end if
+            return
         end if
-    elseif (N_sum<N_12) then 
-        g=main_sums(s,floor(N_sum/0.23),12)
-        f=g(1:2)    
-    else
-        if (s%im>0) then
-            f=zeta_prime_12(s)
+
+        if (s%re<0.5_qp) then
+            chi=reflection_factor(s,want_prime)
+            if (want_prime) f(2)=chi(2)*f(1)-chi(1)*f(2)
+            f(1)=chi(1)*f(1)
+        end if
+    end function regular_zeta
+
+    function Taylor_series(s,want_prime) result(f)
+        ! Taylor expansion of zeta(s)-1/(s-1) at s=0, with derivative.
+        complex(qp), intent(in) :: s
+        logical, intent(in) :: want_prime
+        complex(qp) :: f(2)
+        integer :: k
+        real(qp), parameter :: a(0:12) = [ 0.5_qp, &
+            8.10614667953272582196702635943823843e-2_qp, -3.17822795429242560505001336498022119e-3_qp, &
+            -7.85194477042407960176802227729143456e-4_qp, 1.20700499428835042199186344124721842e-4_qp, &
+            -1.94089632045603779988198163183913663e-6_qp, -1.30114601395962431150487297976478201e-6_qp, &
+            1.68615826389220069782941984547082385e-7_qp, -5.76467597994939441606374162706121810e-9_qp, &
+            -9.11016489231416570921867354622218771e-10_qp, 1.49700759419011373520720083150847656e-10_qp, &
+            -9.40689566566617690964790248200256190e-12_qp, -4.09258263041583154762866605291246775e-14_qp ]
+        ! Extended Horner scheme for the polynomial and its derivative.
+        f(1)=a(ubound(a,1))
+        f(2)=0
+        do k=ubound(a,1)-1,0,-1
+            if (want_prime) f(2)=f(1)+s*f(2)
+            f(1)=a(k)+s*f(1)
+        end do
+        f(1)=f(1)+1/(s-1)
+        if (want_prime) f(2)=f(2)-1/(s-1)**2
+    end function Taylor_series
+
+    function euler_maclaurin(s,n,want_prime) result(f)
+        ! DLMF 25.2.10. Differentiate the rising factorial by the product rule.
+        complex(qp), intent(in) :: s
+        integer, intent(in) :: n
+        logical, intent(in) :: want_prime
+        complex(qp) :: f(2), p, dp, z, w, g(4)
+        integer :: k
+        real(qp) :: inv_n2, logn
+
+        inv_n2=one/real(n,qp)**2
+        ! Factor out s/n. In each step p <- b(k) + w*p/n**2, with dw/ds = 2*z-1.
+        p=b(size(b))
+        dp=0
+        do k=size(b)-1,1,-1
+            z=s+2*k
+            w=(z-1)*z
+            if (want_prime) dp=(w*dp+(2*z-1)*p)*inv_n2
+            p=b(k)+w*p*inv_n2
+        end do
+        f(1)=s*p/n
+        f(2)=0
+        if (want_prime) f(2)=(p+s*dp)/n
+        logn=log(real(n,qp))
+        w=exp(-s*logn)
+        f(1)=w*(f(1)+0.5_qp+n/(s-1))
+        if (want_prime) f(2)=-logn*f(1)+w*(f(2)-n/(s-1)**2)
+        g=main_sums(s,n-1,want_prime,.false.)
+        f=f+g(1:2)
+    end function euler_maclaurin
+
+    function zeta_24(s,n,want_prime) result(f)
+        ! Zeta specialization of the quadrature in A. Kuznetsov,
+        ! Simple and accurate approximations to Dirichlet L-functions,
+        ! https://arxiv.org/abs/2610.10595, equations (4)-(6).
+        ! The supplied weights include the normalization. Differentiate at fixed N.
+        complex(qp), intent(in) :: s
+        integer, intent(in) :: n
+        logical, intent(in) :: want_prime
+        complex(qp) :: f(2), g(4), chi, dchi, w, first(2), second(2), &
+            lp(12), lm(12), shift(12)
+        real(qp) :: m, logm
+
+        m=real(n,qp)+0.5_qp
+        logm=log(m)
+        g=main_sums(s,n,want_prime,.true.)
+
+        chi=chi_upper(s)
+        if (want_prime) dchi=chi*(ln2pi+ii*(pi/2)-psi_half_plane(s))
+
+        lp=log(1+ii*lambda/m)
+        lm=log(1-ii*lambda/m)
+        shift=2*pi*m*lambda
+
+        w=(-1)**n*exp(-s*logm)
+        first=w*correction(s)
+        if (s%re==0.5_qp) then
+            second=conjg(first)
         else
-            f=conjg(zeta_prime_12(conjg(s)))
-        end if              
-    end if
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    end function Riemann_zeta_prime_half_plane
-!#######################################################################
-    function zeta_prime_Euler_Maclaurin(s) result(f)
-! computes f(1)=zeta(s) and f(2)=zeta'(s) via Euler-Maclaurin summation 
-! we use formula (25.2.10) at https://dlmf.nist.gov/25.2 with n=25
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex (kind=qp), intent(in)   :: s
-    complex (kind=qp)               :: f(1:2), m, m1, w, g(0:4)
-    integer                         :: k, N
-    real (kind=qp)                  :: N2, v
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 
-    N=floor(abs(s)/2)+20
-    N2=one/N**2  
-    m=s/N
-    m1=one/N 
-    f=0
-    do k=1,25
-        f(1)=f(1)+b(k)*m
-        f(2)=f(2)+b(k)*m1
-        w=(s+2*k-1)*(s+2*k)
-        m1=(m1*w+m*(2*s+4*k-1))*N2
-        m=m*w*N2
-    end do
-    v=log(real(N, kind=qp))
-    w=exp(-s*v)
-    f(1)=w*(f(1)+0.5+N/(s-1))
-    f(2)=-v*f(1)+w*(f(2)-N/(s-1)**2)
-    g=main_sums(s,N-1,12)
-    f=f+g(1:2)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  
-    end function zeta_prime_Euler_Maclaurin 
-!#######################################################################    
-    function zeta_prime_12(s) result(f)
-! computes the approximations f(1)=zeta_{12}(s) and f(2)=zeta_{12}'(s) to the Riemann zeta function and its derivative described in 
-! [1] A. Kuznetsov, "Simple and accurate approximations to the Riemann zeta function",  https://doi.org/10.1016/j.cam.2026.117791 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex (kind=qp), intent(in)   :: s
-    complex (kind=qp)               :: f(1:2), s1, chi(1:2), I1, I2, I1_prime, I2_prime
-    complex (kind=qp)               :: l1(1:12), l2(1:12), e1(1:12), e2(1:12), w, g(0:4)
-    real (kind=qp)                  :: M, v
-    integer                         :: N    
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    chi=chi_prime(s)
-    N=floor(sqrt(s%im/(2*pi)))
-    M=real(N,kind=qp)+0.5  
-    g=main_sums(s,N,1234)
-    l1=log(1+ii*lambda/M)
-    l2=log(1-ii*lambda/M)
-    v=log(M)
-    w=exp(-v*s)
-    e1=exp(-2*pi*M*lambda-l1*s)
-    e2=exp(2*pi*M*lambda-l2*s)   
-    I1=w*(omega0+sum(omega*(e1+e2)))
-    I1_prime=-v*I1-w*sum(omega*(l1*e1+l2*e2))
-    s1=1-conjg(s)   
-    e1=exp(-2*pi*M*lambda-l1*s1)
-    e2=exp(2*pi*M*lambda-l2*s1)
-    I2=conjg(omega0+sum(omega*(e1+e2)))/(M*w)
-    I2_prime=v*I2+conjg(sum(omega*(l1*e1+l2*e2)))/(M*w)
-    f(1)=g(1)+chi(1)*g(3)-0.5*(-1)**N*(I1+chi(1)*I2)
-    f(2)=g(2)+chi(2)*g(3)+chi(1)*g(4)-0.5*(-1)**N*(I1_prime+chi(2)*I2+chi(1)*I2_prime)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~     
-    end function zeta_prime_12  
-!#######################################################################    
-    function main_sums(s,x,choose_f) result(f)
-! This function computes some of the following finite sums
-! f(0)=(\sum_{1\le n \le x, gcd(n,210)=1} n^{-s})/((1-2^{-s})(1-3^{-s})(1-5^{-s})(1-7^{-s}))
-! f(1)=\sum_{1\le n \le x} n^{-s}
-! f(2)=-\sum_{1\le n \le x}  \ln(n) n^{-s}
-! f(3)=\sum_{1\le n \le x} n^{s-1} 
-! f(4)=\sum_{1\le n \le x}  \ln(n) n^{s-1}.
-! We reduce the number of evaluations of the exponential function n^{-s} 
-! by using factorization n=m 2^a 3^b 5^c 7^d, where m is coprime to 2*3*5*7=210.
-! The algorithm evaluates n^{-s} only for n=2,3,5,7 and for integers m coprime to 210,
-! and generates all multiples of m by repeated multiplication by 2, 3, 5, and 7.
-! The number of exponential function evaluations is decreased by 77% (note that 1-48/210 ~ 0.77),
-! compared with the simple summation approach. 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    implicit none
-    integer, intent(in)             :: x, choose_f
-    complex(kind=qp), intent(in)    :: s
-    integer                         :: j, r, m, n2, n3, n5, n7, x2, x3, x5, x7
-    complex(kind=qp)                :: u2, u3, u5, u7, v2, v3, v5, v7, t0, t2, t3, t5, t7
-    complex(kind=qp)                :: g0, g2, g3, g5, g7, sum1, sum2, sum3, sum4, f(0:4)
-    real(kind=qp)                   :: l0, l2, l3, l5, l7 
-    integer, parameter              :: res210(1:48) = (/1,  11,  13,  17,  19,  23,  29,  31, 37,&
-      41,  43,  47,  53,  59,  61,  67, 71,  73,  79,  83,  89,  97, 101, 103, 107, 109, 113, 121,&
-      127, 131, 137, 139, 143, 149, 151, 157, 163, 167, 169, 173, 179, 181, 187, 191, 193, 197, 199, 209/) 
-    real(kind=qp), parameter        :: ln2=log(2.0_qp), ln3=log(3.0_qp), ln5=log(5.0_qp), ln7=log(7.0_qp)    
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    u2=exp(-ln2*s); u3=exp(-ln3*s); u5=exp(-ln5*s); u7=exp(-ln7*s)
-    f=0
-    if (choose_f==0) then  ! compute only f(0)
-    	sum1=1    	
-        do j=0,((x-1)/210)
- 	do r=1,48
- 	    m=210*j+res210(r)
-            if (m>x) exit
- 	    if (m>1) sum1=sum1+exp(-s*log(real(m, kind=qp)))
-	end do   
-	end do	
-	f(0)=sum1/((1-u2)*(1-u3)*(1-u5)*(1-u7))	
-    elseif (choose_f==1) then  ! compute only f(1)  
-        x2=x/2; x3=x/3; x5=x/5; x7=x/7
-        sum1=0 
-        do j=0,((x-1)/210)
-        do r=1,48
-            m=210*j+res210(r)
-            if (m>x) exit
-            if (m==1) then
-                t0=1
-            else
-                t0=exp(-s*log(real(m, kind=qp)))
-            end if
-            n2=m; t2=t0
-            do
-                n3=n2; t3=t2
-                do
-                    n5=n3; t5=t3
-                    do
-	                n7=n5; t7=t5
-	                do                    
-                            sum1=sum1+t7
-                            if (n7>x7) exit
-                            n7=7*n7; t7=t7*u7
-                        end do  
-                        if (n5>x5) exit  
-                        n5=5*n5; t5=t5*u5
-                    end do
-                    if (n3>x3) exit
-                    n3=3*n3; t3=t3*u3
-                end do
-                if (n2>x2) exit
-                n2=2*n2; t2=t2*u2
-            end do
-        end do      
+            second=(1/(m*w))*conjg(correction(1-conjg(s)))
+        end if
+
+        g(1)=g(1)-first(1)
+        g(3)=g(3)-second(1)
+
+        f(1)=g(1)+chi*g(3)
+        f(2)=0
+
+        if (want_prime) then
+            g(2)=g(2)-first(2)
+            g(4)=g(4)+second(2)
+            f(2)=g(2)+dchi*g(3)+chi*g(4)
+        end if
+
+    contains
+
+        function correction(z) result(p)
+            complex(qp), intent(in) :: z
+            complex(qp) :: p(2), ep(12), em(12)
+
+            ep=exp(-shift-z*lp)
+            em=exp( shift-z*lm)
+            p(1)=sum(omega*(ep+em))
+            p(2)=0
+            if (want_prime) p(2)=-logm*p(1)-sum(omega*(lp*ep+lm*em))
+        end function correction
+
+    end function zeta_24
+
+    function chi_upper(s) result(chi)
+        ! In the quadrature region, combine Stirling's formula with log(chi)
+        ! so the two real terms of size pi*t/2 cancel before evaluation.
+        ! Write log(-i*s/(2*pi*e)) = q + log(z), with q integral and z near 1.
+        ! The large phase -q*aint(t) is then exact in binary128. A single
+        ! rounded phase of size t*log(t) would lose several additional bits.
+        complex(qp), intent(in) :: s
+        complex(qp) :: chi, z, delta
+        real(qp) :: q, whole
+        q=anint(log(s%im)-ln2pi-1)
+        whole=aint(s%im)
+        z=(-ii*s)/(2*pi*exp(q+1))
+        delta=cmplx(s%re-0.5_qp,s%im-whole,qp)
+        chi=exp(-ii*(q*whole))*exp(0.5_qp+ii*(pi/4)-q*delta-(s-0.5_qp)*log(z)-stirling_tail(s))
+    end function chi_upper
+
+    function main_sums(s,x,want_prime,want_dual) result(f)
+        ! f(1:2) = sum n^(-s) and its s-derivative, 1 <= n <= x.
+        ! f(3:4) = sum n^(s-1) and its s-derivative when want_dual is set.
+        complex(qp), intent(in) :: s
+        integer, intent(in) :: x
+        logical, intent(in) :: want_prime, want_dual
+        complex(qp) :: f(4)
+
+        ! The table must contain every odd prime up to its last entry.
+        integer, parameter :: primes(*)=[3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59, &
+            61,67,71,73,79,83,89,97,101,103,107,109,113,127,131,137, &
+            139,149,151,157,163,167,173,179,181,191,193,197,199,211,223,227, &
+            229,233,239,241,251,257,263,269,271,277,281,283,293,307,311,313, &
+            317,331,337,347,349,353,359,367,373,379,383,389,397,401,409,419, &
+            421,431,433,439,443,449,457,461,463,467,479,487,491,499,503,509, &
+            521,523,541,547,557,563,569,571,577,587,593,599,601,607,613,617, &
+            619,631,641,643,647,653,659,661,673,677,683,691,701,709,719,727, &
+            733,739,743,751,757,761,769,773,787,797,809,811,821,823,827,829, &
+            839,853,857,859,863,877,881,883,887,907,911,919,929,937,941,947, &
+            953,967,971,977,983,991,997]
+        integer, parameter :: num_primes=size(primes), max_power=bit_size(0)-2
+        real(qp), parameter :: ln2=log(2.0_qp), logp(num_primes)=log(real(primes,qp))
+        complex(qp) :: up(num_primes), vp(num_primes), u, v, u2
+
+        ! Column 1 holds n**(-s), column 2 holds n**(s-1). Group odd n by
+        ! the largest a such that 2**a * n <= x. The weights are log(n).
+        complex(qp) :: terms(0:max_power,2), weighted(0:max_power,2)
+        integer :: k, m, amax
+        real(qp) :: lm
+        logical :: compute_dual
+
+        f=0
+        if (x<1) return
+        compute_dual=want_dual .and. s%re/=0.5_qp
+        amax=bit_size(x)-1-leadz(x)
+        terms=0
+        if (want_prime) weighted=0
+
+        ! Generate odd products by largest prime. combine supplies n=1.
+        do k=1,num_primes
+            if (primes(k)>x) exit
+            up(k)=exp(-s*logp(k))
+            if (compute_dual) vp(k)=1/(primes(k)*up(k))
+            call add_odd(x/primes(k),k,up(k),vp(k),logp(k))
         end do
-        f(1)=sum1
-    elseif (choose_f==12) then ! compute only f(1) and f(2)
-        x2=x/2; x3=x/3; x5=x/5; x7=x/7
-        sum1=0; sum2=0
-        do j=0,((x-1)/210)
-        do r=1,48
-            m=210*j+res210(r)
-            if (m>x) exit
-            if (m==1) then
-                t0=1; l0=0
-            else
-                l0=log(real(m, kind=qp))
-                t0=exp(-s*l0)
-            end if
-            n2=m; t2=t0; l2=l0
-            do
-                n3=n2; t3=t2; l3=l2
-                do
-                    n5=n3; t5=t3; l5=l3
-                    do
-	                n7=n5; t7=t5; l7=l5
-	                do                    
-                            sum1=sum1+t7
-                            sum2=sum2+l7*t7
-                            if (n7>x7) exit
-                            n7=7*n7; t7=t7*u7; l7=l7+ln7
-                        end do  
-                        if (n5>x5) exit  
-                        n5=5*n5; t5=t5*u5; l5=l5+ln5
-                    end do
-                    if (n3>x3) exit
-                    n3=3*n3; t3=t3*u3; l3=l3+ln3 
-                end do
-                if (n2>x2) exit
-                n2=2*n2; t2=t2*u2; l2=l2+ln2
+
+        ! Remaining odd parts start with m>1 having no listed prime factor.
+        ! Trial division may stop at sqrt(m) since the primes are consecutive.
+        cofactors: do m=primes(num_primes)+2,x,2
+            do k=1,num_primes
+                if (primes(k)**2>m) exit
+                if (mod(m,primes(k))==0) cycle cofactors
             end do
-        end do      
-        end do
-        f(1)=sum1; f(2)=-sum2
-    elseif (choose_f==13) then  ! compute only f(1) and f(3)    
-        v2=1/(2*u2); v3=1/(3*u3); v5=1/(5*u5); v7=1/(7*u7)
-        x2=x/2; x3=x/3; x5=x/5; x7=x/7
-        sum1=0; sum3=0
-        do j=0,((x-1)/210)
-        do r=1,48
-            m=210*j+res210(r)
-            if (m>x) exit
-            if (m==1) then
-                t0=1; g0=1
-            else
-                t0=exp(-s*log(real(m, kind=qp)))
-                g0=1/(m*t0)
+            lm=log(real(m,qp))
+            u=exp(-s*lm)
+            if (compute_dual) v=1/(m*u)
+            call add_odd(x/m,num_primes,u,v,lm)
+        end do cofactors
+
+        ! Differentiate n**(-s) with a minus sign. On the critical line
+        ! the dual sum and its derivative follow by conjugation.
+        u2=exp(-ln2*s)
+        call combine(u2,1,f(1),f(2))
+        f(2)=-f(2)
+        if (compute_dual) then
+            call combine(1/(2*u2),2,f(3),f(4))
+        else if (want_dual) then
+            f(3)=conjg(f(1))
+            f(4)=-conjg(f(2))
+        end if
+
+    contains
+
+        recursive subroutine add_odd(q,last,term,dual,logn)
+            ! q=floor(x/n). For a new factor p, floor(x/(n*p)) equals q/p
+            ! in integer arithmetic. Each step divides q by at least 3.
+            integer, intent(in) :: q,last
+            complex(qp), intent(in) :: term,dual
+            real(qp), intent(in) :: logn
+            complex(qp) :: next_dual
+            real(qp) :: next_log
+            integer :: a,j
+
+            a=bit_size(q)-1-leadz(q)
+            terms(a,1)=terms(a,1)+term
+            if (want_prime) weighted(a,1)=weighted(a,1)+logn*term
+            if (compute_dual) then
+                terms(a,2)=terms(a,2)+dual
+                if (want_prime) weighted(a,2)=weighted(a,2)+logn*dual
             end if
-            n2=m; t2=t0; g2=g0
-            do
-                n3=n2; t3=t2; g3=g2
-                do
-                    n5=n3; t5=t3; g5=g3
-                    do
-	                n7=n5; t7=t5; g7=g5
-	                do                    
-                            sum1=sum1+t7
-                            sum3=sum3+g7
-                            if (n7>x7) exit
-                            n7=7*n7; t7=t7*u7; g7=g7*v7
-                        end do  
-                        if (n5>x5) exit  
-                        n5=5*n5; t5=t5*u5; g5=g5*v5
-                    end do
-                    if (n3>x3) exit
-                    n3=3*n3; t3=t3*u3; g3=g3*v3
-                end do
-                if (n2>x2) exit
-                n2=2*n2; t2=t2*u2; g2=g2*v2
+            if (q<3) return ! No further odd prime factor is possible.
+            ! The next prime cannot exceed the previous one. This avoids duplicates.
+            next_dual=0
+            next_log=0
+            do j=1,last
+                if (primes(j)>q) exit
+                if (compute_dual) next_dual=dual*vp(j)
+                if (want_prime) next_log=logn+logp(j)
+                call add_odd(q/primes(j),j,term*up(j),next_dual,next_log)
             end do
-        end do      
-        end do
-        f(1)=sum1; f(3)=sum3 
-    elseif (choose_f==1234) then  ! compute f(1), f(2), f(3), and f(4)
-        v2=1/(2*u2); v3=1/(3*u3); v5=1/(5*u5); v7=1/(7*u7)
-        x2=x/2; x3=x/3; x5=x/5; x7=x/7
-        sum1=0; sum2=0; sum3=0; sum4=0
-        do j=0,((x-1)/210)
-        do r=1,48
-            m=210*j+res210(r)
-            if (m>x) exit
-            if (m==1) then
-                t0=1; g0=1; l0=0
-            else
-                l0=log(real(m, kind=qp))
-                t0=exp(-s*l0)
-                g0=1/(m*t0)
-            end if
-            n2=m; t2=t0; g2=g0; l2=l0
-            do
-                n3=n2; t3=t2; g3=g2; l3=l2
-                do
-                    n5=n3; t5=t3; g5=g3; l5=l3
-                    do
-	                n7=n5; t7=t5; g7=g5; l7=l5
-	                do                    
-                            sum1=sum1+t7
-                            sum2=sum2+l7*t7
-                            sum3=sum3+g7
-                            sum4=sum4+l7*g7
-                            if (n7>x7) exit
-                            n7=7*n7; t7=t7*u7; g7=g7*v7; l7=l7+ln7
-                        end do  
-                        if (n5>x5) exit  
-                        n5=5*n5; t5=t5*u5; g5=g5*v5; l5=l5+ln5
-                    end do
-                    if (n3>x3) exit
-                    n3=3*n3; t3=t3*u3; g3=g3*v3; l3=l3+ln3 
-                end do
-                if (n2>x2) exit
-                n2=2*n2; t2=t2*u2; g2=g2*v2; l2=l2+ln2
+        end subroutine add_odd
+
+        subroutine combine(r,col,total,log_total)
+            complex(qp), intent(in) :: r
+            integer, intent(in) :: col
+            complex(qp), intent(out) :: total,log_total
+            complex(qp) :: tail,log_tail
+            integer :: a
+
+            ! Only n=1 reaches amax. Start Horner's rule with its contribution.
+            tail=1
+            total=1
+            log_tail=0
+            log_total=0
+            do a=amax-1,0,-1
+                tail=tail+terms(a,col)
+                if (want_prime) then
+                    log_tail=log_tail+weighted(a,col)
+                    log_total=log_tail+r*(log_total+ln2*total)
+                end if
+                total=tail+r*total
             end do
-        end do      
-        end do
-        f(1)=sum1; f(2)=-sum2; f(3)=sum3; f(4)=sum4 
-    else 
-    	print *, 'function main_sums: invalid value of choose_f'
-    	stop                
-    end if
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    end function main_sums       
-!#######################################################################    
-    function chi_prime(s) result(f)
-! computes f(1)=chi(s) and f(2)=chi'(s), where chi(s)=2^s pi^{s-1} sin(pi s/2) Gamma(1-s)
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex (kind=qp), intent(in)   :: s    
-    complex (kind=qp)               :: w, f(1:2)
-    real(kind=qp)                   :: d        
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~  
-    d=sign(one,s%im)
-    w=0	  
-    if (abs(s%im)<26) w=exp(d*pi*ii*s)       
-    f(1)=d*ii*(1-w)*exp(ln2pi*(s-1)-0.5*d*pi*ii*s+ln_gamma(1-s))
-    f(2)=f(1)*(ln2pi-0.5*d*pi*ii*(1+w)/(1-w)-psi(1-s))
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~        
-    end function chi_prime   
-!#######################################################################
-    function ln_gamma(z) result(f)
-! f=ln_gamma(z)  Computes the logarithm of the Gamma function in the entire complex plane to relative accuracy 10^{-33} 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~        
-    implicit none
-    complex(kind=qp), intent(in)    :: z
-    complex(kind=qp)                :: f
-    real(kind=qp)                   :: d
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if (z%re>=0.5) then
-        f=ln_gamma_half_plane(z)
-    else   ! use reflection formula
-        d=sign(one,z%im)
-        f=ln2pi-ln_gamma_half_plane(1-z)+d*pi*ii*(z-0.5)
-        if (abs(z%im)<13) f=f-log(1-exp(2*d*pi*ii*z))
-    end if      
-    end function ln_gamma   
-!#######################################################################    
+        end subroutine combine
+    end function main_sums
+
+    function stirling_tail(z) result(f)
+        complex(qp), intent(in) :: z
+        complex(qp) :: f, w
+        real(qp), parameter :: d1=one/12, d2=-one/360, d3=one/1260,&
+            d4=-one/1680, d5=one/1188, d6=-691.0_qp/360360, d7=one/156
+        w=z**(-2)
+        f=(d1+w*(d2+w*(d3+w*(d4+w*(d5+w*(d6+w*d7))))))/z
+    end function stirling_tail
+
     function ln_gamma_half_plane(z) result(f)
-! Computes the logarithm of the Gamma function in the half-plane Re(z)>=0.5
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex(kind=qp), intent(in)    :: z
-    complex(kind=qp)                :: f, w
-    real(kind=qp), parameter        :: d1=one/12, d2=-one/360, d3=one/1260,&
-            d4=-one/1680, d5=one/1188, d6=-691.0_qp/360360, d7=one/156     
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if (abs(z)>200) then  ! use Stirling's asymptotic formula
-        w=z**(-2)
-        f=(z-0.5)*log(z)-z+ln2pi/2+(d1+w*(d2+w*(d3+w*(d4+w*(d5+w*(d6+w*(d7)))))))/z           
-    elseif (z%re>=1.5) then ! use Binet's formula
-        w=z-1
-        f=sum(c/(w+lambda_c)+conjg(c)/(w+conjg(lambda_c))+c_r/(w+lambda_r))+(z-0.5)*log(z)-z+ln2pi/2       
-    else ! in the strip 0.5<=Re(z)<1.5 we use the functional equation log(Gamma(z))=log(Gamma(z+1))-log(z)  
-        f=sum(c/(z+lambda_c)+conjg(c)/(z+conjg(lambda_c))+c_r/(z+lambda_r))+(z+0.5)*log(z+1)-z-1+ln2pi/2-log(z)                    
-    end if
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    end function ln_gamma_half_plane
-!#######################################################################
-    function psi(z) result(f)
-! f=psi(z)  Computes the digamma function psi(z)=Gamma'(z)/Gamma(z) in the entire complex plane 
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~        
-    implicit none
-    complex(kind=qp), intent(in)    :: z
-    complex(kind=qp)                :: f
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if (z%re>=0.5) then
-        f=psi_half_plane(z)
-    else   ! use reflection formula
-        if (abs(z%im)<13) then
-            f=psi_half_plane(1-z)-pi/tan(pi*z)
-        else
-            f=psi_half_plane(1-z)+sign(one,z%im)*pi*ii
+        ! Computes the logarithm of the Gamma function in the half-plane Re(z)>=0.5
+        complex(qp), intent(in) :: z
+        complex(qp) :: f, w
+        if (abs(z)>200) then  ! use Stirling's asymptotic formula
+            f=(z-0.5_qp)*log(z)-z+ln2pi/2+stirling_tail(z)
+            return
         end if
-    end if      
-    end function psi    
-!#######################################################################    
+        w=merge(z-1,z,z%re>=1.5_qp)
+        f=sum(c/(w+lambda_c)+conjg(c)/(w+conjg(lambda_c))+c_r/(w+lambda_r)) &
+            +(w+0.5_qp)*log(w+1)-(w+1)+ln2pi/2
+        if (z%re<1.5_qp) f=f-log(z)
+    end function ln_gamma_half_plane
+
     function psi_half_plane(z) result(f)
-! Computes the digamma function psi(z)=Gamma'(z)/Gamma(z) in the half-plane Re(z)>=0.5
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~    
-    implicit none
-    complex(kind=qp), intent(in)    :: z
-    complex(kind=qp)                :: f, w
-    real(kind=qp), parameter        :: q1=one/12, q2=-one/120, q3=one/252,&
-              q4=-one/240, q5=one/132, q6=-691.0_qp/32760, q7=one/12, q8=3617.0_qp/8160     
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    if (abs(z)>200) then  ! use asymptotic formula 5.11.2 in https://dlmf.nist.gov/5.11
-        w=z**(-2)
-        f=log(z)-0.5/z-w*(q1+w*(q2+w*(q3+w*(q4+w*(q5+w*(q6+w*(q7-w*q8)))))))          
-    elseif (z%re>=1.5) then ! use derivative of Binet's formula (see the approximation for ln_gamma)
-        w=z-1
-        f=-sum(c/(w+lambda_c)**2+conjg(c)/(w+conjg(lambda_c))**2+c_r/(w+lambda_r)**2)+log(z)-0.5/z       
-    else ! in the strip 0.5<=Re(z)<1.5 we use the functional equation psi(z)=psi(z+1)-1/z   
-        f=-sum(c/(z+lambda_c)**2+conjg(c)/(z+conjg(lambda_c))**2+c_r/(z+lambda_r)**2)+log(z+1)-0.5/(z+1)-1/z                    
-    end if
-!~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    end function psi_half_plane 
-!#######################################################################
+        ! psi(z)=Gamma'(z)/Gamma(z). Negative real parts occur only in the large-height quadrature region.
+        complex(qp), intent(in) :: z
+        complex(qp) :: f, w
+        real(qp), parameter :: q1=one/12, q2=-one/120, q3=one/252,&
+                  q4=-one/240, q5=one/132, q6=-691.0_qp/32760, q7=one/12, q8=3617.0_qp/8160
+        if (abs(z)>200) then  ! use asymptotic formula 5.11.2 in https://dlmf.nist.gov/5.11
+            w=z**(-2)
+            f=log(z)-0.5_qp/z-w*(q1+w*(q2+w*(q3+w*(q4+w*(q5+w*(q6+w*(q7-w*q8)))))))
+            return
+        end if
+        w=merge(z-1,z,z%re>=1.5_qp)
+        f=-sum(c/(w+lambda_c)**2+conjg(c)/(w+conjg(lambda_c))**2+c_r/(w+lambda_r)**2) &
+            +log(w+1)-0.5_qp/(w+1)
+        if (z%re<1.5_qp) f=f-1/z
+    end function psi_half_plane
+
 end module Riemann_zeta_module
