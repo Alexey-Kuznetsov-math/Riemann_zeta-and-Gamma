@@ -120,10 +120,9 @@ zeta(s). Typical speedup factors measured on a desktop machine
 
     Range of |Im(s)|     Speedup vs. zeta(s)
     ----------------     --------------------
-    |Im(s)| < 100              100x
-    |Im(s)| < 1,000            120x
-    |Im(s)| < 10,000           482x
-    |Im(s)| < 100,000        5,820x
+    |Im(s)| < 1,000            170x
+    |Im(s)| < 10,000           680x
+    |Im(s)| < 100,000        9,000x
 
 Similarly, Riemann_zeta_prime_mex computes zeta(s) and zeta'(s)
 simultaneously and is substantially faster than calling the MATLAB
@@ -239,7 +238,6 @@ s = 5.000000000000000e-01 + 4.018392286005332e+02i
 s = 5.000000000000000e-01 + 4.018392286005332e+02i
 error = 0
 
-
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_mex function against the MATLAB built-in function zeta(s)
  
@@ -247,13 +245,14 @@ Test (a): comparing the values of Riemann_zeta_mex(s) and zeta(s)
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<100, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_mex(s) for these 1000 random numbers s_i:
-    0.0548
+    0.0339
+
  
 Computation time (in seconds) of MATLAB built-in function zeta(s) for these 1000 random numbers:
-    5.4532
+    5.8029
 
 the maximum mixed absolute/relative error is:
-   4.4411e-16
+   2.3110e-16
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_mex function against the MATLAB built-in function zeta(s)
@@ -262,13 +261,14 @@ Test (b): comparing the values of Riemann_zeta_mex(s) and zeta(s)
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<1000, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_mex(s) for these 1000 random numbers s_i:
-    0.1204
+    0.0930
+
  
 Computation time (in seconds) of MATLAB built-in function zeta(s) for these 1000 random numbers:
-   14.4796
+   16.0482
 
 the maximum mixed absolute/relative error is:
-   2.2217e-16
+   2.2205e-16
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_mex function against the MATLAB built-in function zeta(s)
@@ -277,13 +277,14 @@ Test (c): comparing the values of Riemann_zeta_mex(s) and zeta(s)
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<10 000, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_mex(s) for these 1000 random numbers s_i:
-    0.1527
+    0.1205
+
  
 Computation time (in seconds) of MATLAB built-in function zeta(s) for these 1000 random numbers:
-   73.6357
+   82.3631
 
 the maximum mixed absolute/relative error is:
-   5.2735e-17
+   2.2207e-16
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_mex function against the MATLAB built-in function zeta(s)
@@ -292,13 +293,14 @@ Test (d): comparing the values of Riemann_zeta_mex(s) and zeta(s)
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<100 000, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_mex(s) for these 1000 random numbers s_i:
-    0.1893
+    0.1492
+
  
 Computation time (in seconds) of MATLAB built-in function zeta(s) for these 1000 random numbers:
-   1.1019e+03
+   1.3438e+03
 
 the maximum mixed absolute/relative error is:
-   4.4792e-16
+   2.2205e-16
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_prime_mex function against the MATLAB built-in functions zeta(s) and zeta(1,s)
@@ -307,16 +309,17 @@ Test (e): comparing the values of Riemann_zeta_prime_mex(s) and zeta(s), zeta(1,
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<100, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_prime_mex(s) for these 1000 random numbers s_i:
-    0.0650
+    0.0525
 
+ 
 Computation time (in seconds) of MATLAB built-in functions zeta(s) and zeta(1,s) for these 1000 random numbers:
-   12.8844
+   13.9901
 
 the maximum mixed absolute/relative error for zeta(s) is:
-   1.1329e-16
+   2.2680e-16
 
 the maximum mixed absolute/relative error for derivative of zeta(s) is:
-   1.1102e-16
+   2.2313e-16
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_prime_mex function against the MATLAB built-in functions zeta(s) and zeta(1,s)
@@ -325,16 +328,17 @@ Test (f): comparing the values of Riemann_zeta_prime_mex(s) and zeta(s), zeta(1,
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<1000, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_prime_mex(s) for these 1000 random numbers s_i:
-    0.1408
+    0.1074
+
  
 Computation time (in seconds) of MATLAB built-in functions zeta(s) and zeta(1,s) for these 1000 random numbers:
-   35.0687
+   37.2710
 
 the maximum mixed absolute/relative error for zeta(s) is:
-   1.2143e-17
+   2.4452e-16
 
 the maximum mixed absolute/relative error for derivative of zeta(s) is:
-   2.2209e-16
+   2.2582e-16
 
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Testing the Riemann_zeta_prime_mex function against the MATLAB built-in functions zeta(s) and zeta(1,s)
@@ -343,13 +347,14 @@ Test (g): comparing the values of Riemann_zeta_prime_mex(s) and zeta(s), zeta(1,
 for 1000 random numbers s_i, uniformly distributed in the rectangle |Im(s)|<10 000, -5<Re(s)<10:
  
 Computation time (in seconds) of Riemann_zeta_prime_mex(s) for these 1000 random numbers s_i:
-    0.1774
+    0.1456
 
+ 
 Computation time (in seconds) of MATLAB built-in functions zeta(s) and zeta(1,s) for these 1000 random numbers:
-  187.3539
+  202.4394
 
 the maximum mixed absolute/relative error for zeta(s) is:
-   4.4430e-16
+   1.1102e-16
 
 the maximum mixed absolute/relative error for derivative of zeta(s) is:
-   2.2256e-16
+   7.7067e-17
