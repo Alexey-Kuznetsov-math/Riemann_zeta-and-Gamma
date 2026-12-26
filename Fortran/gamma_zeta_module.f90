@@ -224,7 +224,7 @@ contains
         else
             ! Estimate the extra work for two corrections and a shared M**(-s).
             n=floor(sqrt(t/(2*pi)))
-            competing_length=n+600
+            competing_length=n+960
         end if
 
         ! For the derivative, use the scale of its first term, log(2)*2**(-Re(z)).
