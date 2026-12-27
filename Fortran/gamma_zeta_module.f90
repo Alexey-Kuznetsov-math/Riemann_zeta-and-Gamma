@@ -9,7 +9,8 @@ module gamma_zeta_module
 ! Website: https://kuznetsovmath.ca/
 ! Email: akuznets@yorku.ca
 !
-! Created: 26-December-2026
+! Created: 28-Nov-2025
+! Last updated: 26-December-2026
 !
 ! License: BSD 3-Clause (https://opensource.org/licenses/BSD-3-Clause)
 !--------------------------------------------------------------------------
